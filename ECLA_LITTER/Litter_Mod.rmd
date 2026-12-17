@@ -1,0 +1,130 @@
+---
+title: "Litter Modeling"
+author: "Brandon Wheeler"
+date: "2024-04-22"
+output: html_document
+---
+
+```{r, include= FALSE}
+library(readr)
+library(ggplot2)
+library(car)
+library(broom)
+library(gapminder)
+library(plotly)
+library(tidyverse)
+library(broom)
+library(dplyr)
+library(stringr)
+##load in data 
+ECLA_Lit <- read_csv("ECLA_Litter_Sites_Combined.csv")
+ECLA_Lit$cover_class <- as.factor(ECLA_Lit$cover_class)
+
+ECLA_Seedlings <- subset(ECLA_Lit, average_seedling_depth != "#DIV/0!")
+```
+
+
+### If you're really interested in a rough model
+
+presence/absence model w/ a binomial distribution
+```{r}
+
+presence_mod <- glm(seedling_pres ~ average_depth_litter, data= ECLA_Lit, family = binomial)
+summary(presence_mod)
+#residualPlots(presence_mod)
+#presence_mod %>% tidy()
+```
+
+
+glm w/ poisson distribution for number of seedlings (count data)
+```{r}
+cover_mod <- glm(seedling_number ~ average_depth_litter, data = ECLA_Lit, family = poisson)
+summary(cover_mod)
+#residualPlots(cover_mod)
+#cover_mod %>% tidy()
+```
+
+Linear Model (are we overthinking it?)
+```{r}
+lm.mod <- lm(seedling_number~ average_depth_litter, data = ECLA_Lit)
+summary(lm.mod)
+```
+
+
+
+
+```{r, echo= FALSE, include=FALSE}
+value <- ("P")
+ECLA_3 <- ECLA_Lit %>%
+  mutate(piney = str_detect(ECLA_Lit$litter_type, value))
+piney_mod <- glm(seedling_number ~ cover_class+average_depth_litter+piney+site, data = ECLA_3, family = poisson)
+summary(piney_mod)
+#piney_mod %>% tidy()
+```
+
+
+```{r, echo=FALSE, include=FALSE}
+value <- ("H")
+ECLA_2 <- ECLA_Lit %>%
+  mutate(hardwoody = str_detect(ECLA_Lit$litter_type, value))
+hardy_mod <- glm(seedling_number ~ cover_class+average_depth_litter+hardwoody+site, data = ECLA_2, family = poisson)
+summary(hardy_mod)
+
+```
+
+
+```{r, echo= FALSE, include=FALSE}
+value <- "G"
+ECLA_1 <- ECLA_Lit %>%
+  mutate(grassy = str_detect(ECLA_Lit$litter_type, value))
+grassy_mod <- glm(seedling_number ~ cover_class+average_depth_litter+grassy+site, data = ECLA_1, family = poisson)
+summary(grassy_mod)
+```
+
+
+```{r, echo=FALSE, include= FALSE}
+ECLA_Lit$grassy <- ECLA_1$grassy
+ECLA_Lit$piney <- ECLA_3$piney
+ECLA_Lit$hardwoody <- ECLA_2$hardwoody
+
+all_mod <- glm(seedling_number ~ average_depth_litter+cover_class+grassy+hardwoody+piney+site, data = ECLA_Lit, family = poisson)
+
+summary(all_mod)
+```
+
+Based on Mike's comments, only running where seedlings were detected (ie, we can't really say the lack of a seedling is important, since we can't determine if a seedling actually dropped there, etc etc)
+
+```{r, echo=FALSE}
+ECLA_Seedlings <- subset(ECLA_Lit, average_seedling_depth != "#DIV/0!")
+
+only_present_mod <- glm(seedling_number ~ average_depth_litter, data = ECLA_Seedlings, family = poisson)
+summary(only_present_mod)
+
+```
+
+Zero-Inflated Models
+
+Another Mike recommendation... 
+
+```{r, echo=FALSE}
+ggplot(ECLA_Lit, aes(seedling_number)) + geom_histogram() + scale_x_log10()
+```
+
+Data does appear to be zero- heavy (surprise, surprise)
+
+
+```{r}
+library(pscl)
+summary(zero_mod <- zeroinfl(seedling_number ~ average_depth_litter, data = ECLA_Lit))
+
+```
+Another way of dealing with zero heavy data: the hurdle model
+
+```{r}
+mod.hurdle <- hurdle(seedling_number ~ average_depth_litter, data = ECLA_Lit)
+summary(mod.hurdle)
+
+```
+
+
+
