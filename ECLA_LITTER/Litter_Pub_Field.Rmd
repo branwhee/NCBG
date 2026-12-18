@@ -13,6 +13,7 @@ output: pdf_document
 library(tidyverse)
 library(lme4)
 library(broom.mixed)
+library(performance)
 
 
 ##load in data 
@@ -134,7 +135,7 @@ ggplot() +
     color = "Site",
     fill = "Site"
   ) +
-  theme_bw()+scale_color_manual(values = pal)
+  theme_bw()+scale_color_manual(values = pal)+scale_fill_manual(values = pal)
 
 ```
 
@@ -167,9 +168,29 @@ summary(litter_pois_site_fixed)
 summary(litter_pois_site_fixed_1)
 
 AIC(litter_pois_siteran, litter_pois_site_fixed, litter_pois_site_fixed_1)
+
+##lots of zeros, let's check if we're overdispersed
+performance::check_overdispersion(litter_pois_site_fixed)
+
+##looks like we are... negative binomial is necessary
+library(glmmTMB)
+library(DHARMa)
+
+# Negative Binomial (nbinom2: variance increases quadratically with the mean)
+nb_mod <- glmmTMB(
+  seedling_number ~ average_depth_litter + year + site + (1 | transect),
+  family = nbinom2,
+  data = ECLA_Lit
+)
+summary(nb_mod)
+
+sim_res <- simulateResiduals(nb_mod)
+plot(sim_res)
+testDispersion(sim_res)
+testZeroInflation(sim_res)
 ```
 
-Looks like there's fewer singularity problems when using number of seedlings as the response compared to the binary presence/absence. I guess that makes sense! 
+Looks like there's fewer singularity problems when using number of seedlings as the response compared to the binary presence/absence. Went wrong with poisson the first time (we have a ton of zeroes) and had to go a different direction and use a negative binomial model. 
 
 
 
@@ -187,7 +208,7 @@ pred_grid <- expand_grid(
 )
 
 
-preds <- predict(litter_pois_site_fixed, newdata = pred_grid, type = "link", se.fit = TRUE)
+preds <- predict(nb_mod, newdata = pred_grid, type = "link", se.fit = TRUE)
 
 pred_grid <- pred_grid %>%
   mutate(
@@ -197,7 +218,7 @@ pred_grid <- pred_grid %>%
   )
 
 
-ggplot() +
+p <- ggplot() +
   geom_jitter(
     data = ECLA_Lit,
     aes(x = average_depth_litter, y = seedling_number, color = site),
@@ -219,7 +240,23 @@ ggplot() +
     color = "Site",
     fill = "Site"
   ) +
-  theme_bw()+scale_color_manual(values = pal)
-
+  theme_bw()+scale_color_manual(values = pal)+scale_fill_manual(values = pal)
+p
 ```
-hmmm, well that's unsightly... driven by lots of zeroes...
+hmmm, well that's unsightly... driven by lots of zeroes... gonna have to zoom in (there's a package for that)
+```{r}
+library(patchwork)
+
+# Assuming `p` is your current ggplot object:
+p_zoom <- p + 
+  coord_cartesian(ylim = c(0, 2.3)) +
+  labs(title = "Zoomed View (0–2 Seedlings)") +
+  theme(legend.position = "none")
+
+p_full <- p + 
+  labs(title = "Full Data Range")
+
+# Combine side-by-side
+p_full + p_zoom + plot_layout(guides = "collect")
+```
+
