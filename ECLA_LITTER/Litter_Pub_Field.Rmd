@@ -143,7 +143,83 @@ Everything seems to make sense, the probability of a seedling being present in a
 ## Numbers of Seedlings
 Moving beyond presence/absence, let's look at how the average depth of litter in a plot drives the *number* of seedlings.
 ```{r}
+# Comparing site as fixed effect and random effect (Poisson count models)
+litter_pois_siteran <- glmer(
+  seedling_number ~ average_depth_litter + year + (1 | site / transect),
+  data = ECLA_Lit,
+  family = poisson(link = "log")
+)
 
+litter_pois_site_fixed <- glmer(
+  seedling_number ~ average_depth_litter + year + site + (1 | transect),
+  data = ECLA_Lit,
+  family = poisson(link = "log")
+)
+
+litter_pois_site_fixed_1 <- glm(
+  seedling_number ~ average_depth_litter + year + site,
+  data = ECLA_Lit,
+  family = poisson(link = "log")
+)
+
+summary(litter_pois_siteran)
+summary(litter_pois_site_fixed)
+summary(litter_pois_site_fixed_1)
+
+AIC(litter_pois_siteran, litter_pois_site_fixed, litter_pois_site_fixed_1)
 ```
 
-testing a git problem take 2
+Looks like there's fewer singularity problems when using number of seedlings as the response compared to the binary presence/absence. I guess that makes sense! 
+
+
+
+```{r, echo = FALSE}
+
+pred_grid <- expand_grid(
+  average_depth_litter = seq(
+    min(ECLA_Lit$average_depth_litter, na.rm = TRUE),
+    max(ECLA_Lit$average_depth_litter, na.rm = TRUE),
+    length.out = 100
+  ),
+  site = levels(factor(ECLA_Lit$site)),
+  transect = levels(factor(ECLA_Lit$transect)),
+  year = factor("2023", levels = levels(factor(ECLA_Lit$year)))
+)
+
+
+preds <- predict(litter_pois_site_fixed, newdata = pred_grid, type = "link", se.fit = TRUE)
+
+pred_grid <- pred_grid %>%
+  mutate(
+    prob = plogis(preds$fit),
+    lower_ci = plogis(preds$fit - 1.96 * preds$se.fit),
+    upper_ci = plogis(preds$fit + 1.96 * preds$se.fit)
+  )
+
+
+ggplot() +
+  geom_jitter(
+    data = ECLA_Lit,
+    aes(x = average_depth_litter, y = seedling_number, color = site),
+    height = 0.04, width = 0, alpha = 0.4, size = 1.8
+  ) +
+  geom_ribbon(
+    data = pred_grid,
+    aes(x = average_depth_litter, ymin = lower_ci, ymax = upper_ci, fill = site),
+    alpha = 0.15
+  ) +
+  geom_line(
+    data = pred_grid,
+    aes(x = average_depth_litter, y = prob, color = site),
+    linewidth = 1.1
+  ) +
+  labs(
+    x = "Average Litter Depth (cm)",
+    y = "Number of Seedlings",
+    color = "Site",
+    fill = "Site"
+  ) +
+  theme_bw()+scale_color_manual(values = pal)
+
+```
+hmmm, well that's unsightly... driven by lots of zeroes...
