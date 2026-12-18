@@ -16,7 +16,7 @@ library(broom.mixed)
 
 
 ##load in data 
-setwd("~/ECLA/Litter_Update_files/NCBG/ECLA_LITTER")
+setwd("C:/Users/branwhee/Github/NCBG/ECLA_LITTER")
 ECLA_Lit <- read_csv("ECLA_Litter_Sites_Combined.csv") %>%
   mutate(
     site = as.factor(site),
@@ -146,4 +146,4 @@ Moving beyond presence/absence, let's look at how the average depth of litter in
 
 ```
 
-testing a git problem
+testing a git problem take 2
