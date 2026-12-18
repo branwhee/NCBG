@@ -1,0 +1,149 @@
+---
+title: "Litter Publication"
+author: "Brandon Wheeler"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+## Seedling Presence
+
+
+
+```{r, include=FALSE}
+
+library(tidyverse)
+library(lme4)
+library(broom.mixed)
+
+
+##load in data 
+setwd("~/ECLA/Litter_Update_files/NCBG/ECLA_LITTER")
+ECLA_Lit <- read_csv("ECLA_Litter_Sites_Combined.csv") %>%
+  mutate(
+    site = as.factor(site),
+    transect = as.factor(transect),
+    year = as.factor(year),
+    seedling_pres = as.numeric(seedling_pres),
+    average_depth_litter = as.numeric(average_depth_litter)
+  ) %>%
+  # Remove rows missing either the response or main predictor
+  drop_na(seedling_pres, average_depth_litter)
+
+
+ECLA_Seedlings <- subset(ECLA_Lit, average_seedling_depth != "#DIV/0!")
+
+library(nationalparkcolors)
+pal <- park_palette("Saguaro")
+
+
+```
+
+Let's just load the data in and try to remember what it looked like... it's been a minute since I played with this! 
+
+```{r, echo = FALSE}
+
+cover_plot1 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_number, color= litter_type))+geom_point()
+cover_plot1
+##oh right, litter type wasn't all that important 
+
+#what does this look like if we look at p/a?
+
+cover_plot2 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_pres))+geom_jitter(aes(color=site))+xlab("Depth of Litter")+scale_color_manual(values = pal)
+
+cover_plot2 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_pres))+geom_jitter(aes(color=site))+xlab("Depth of Litter")
+
+cover_plot2
+```
+oh yeah, litter type was real messy 
+
+let's make some models about seedling presence and impact of litter depth! 
+
+```{r}
+#comparing site as fixed effect and random effect
+litter_bi_siteran <- glmer(
+  seedling_pres ~ average_depth_litter + year + (1 | site / transect),
+  data = ECLA_Lit,
+  family = binomial(link = "logit")
+)
+##uh oh having trouble with singularity problems with year as a random effect, 
+##had to move it over to a fixed effect
+litter_bi_site_fixed <- glmer(
+  seedling_pres ~ average_depth_litter + year + site+ (1 | transect),
+  data = ECLA_Lit,
+  family = binomial(link = "logit")
+)
+litter_bi_site_fixed_1 <- glm(
+  seedling_pres ~ average_depth_litter + year+site ,
+  data = ECLA_Lit,
+  family = binomial(link = "logit")
+)
+summary(litter_bi_siteran)
+summary(litter_bi_site_fixed)
+summary(litter_bi_site_fixed_1)
+#site as fixed effect is singular... with transect as a random effect, dropping transects and random effects alltogether
+
+AIC(litter_bi_siteran, litter_bi_site_fixed, litter_bi_site_fixed_1)
+
+```
+
+Based on the output here, looks like dropping the random effects is the way to go, better AIC, fewer problems with singularity. Unsurprising, site is also very important! 
+
+Now let's visualize that model over the data from earlier
+
+```{r, echo = FALSE}
+
+pred_grid <- expand_grid(
+  average_depth_litter = seq(
+    min(ECLA_Lit$average_depth_litter, na.rm = TRUE),
+    max(ECLA_Lit$average_depth_litter, na.rm = TRUE),
+    length.out = 100
+  ),
+  site = levels(factor(ECLA_Lit$site)),
+  year = factor("2023", levels = levels(factor(ECLA_Lit$year)))
+)
+
+
+preds <- predict(litter_bi_site_fixed_1, newdata = pred_grid, type = "link", se.fit = TRUE)
+
+pred_grid <- pred_grid %>%
+  mutate(
+    prob = plogis(preds$fit),
+    lower_ci = plogis(preds$fit - 1.96 * preds$se.fit),
+    upper_ci = plogis(preds$fit + 1.96 * preds$se.fit)
+  )
+
+
+ggplot() +
+  geom_jitter(
+    data = ECLA_Lit,
+    aes(x = average_depth_litter, y = seedling_pres, color = site),
+    height = 0.04, width = 0, alpha = 0.4, size = 1.8
+  ) +
+  geom_ribbon(
+    data = pred_grid,
+    aes(x = average_depth_litter, ymin = lower_ci, ymax = upper_ci, fill = site),
+    alpha = 0.15
+  ) +
+  geom_line(
+    data = pred_grid,
+    aes(x = average_depth_litter, y = prob, color = site),
+    linewidth = 1.1
+  ) +
+  labs(
+    x = "Average Litter Depth (cm)",
+    y = "Probability of Seedling Presence",
+    color = "Site",
+    fill = "Site"
+  ) +
+  theme_bw()+scale_color_manual(values = pal)
+
+```
+
+Everything seems to make sense, the probability of a seedling being present in any plot of the transect driven by litter depth and site also plays a large factor... will be interesting to update this with some of the data from Erin's demography stuff. 
+
+## Numbers of Seedlings
+Moving beyond presence/absence, let's look at how the average depth of litter in a plot drives the *number* of seedlings.
+```{r}
+
+```
+
+testing a git problem

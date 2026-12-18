@@ -1,0 +1,346 @@
+---
+title: "HESC Demo"
+author: "Brandon Wheeler"
+date: "2026-09-14"
+output: html_document
+---
+
+
+```{r loading in data, include =FALSE}
+library(popbio)
+library(plyr)
+library(reshape)
+library(tidyverse)
+library(readr)
+library(ggplot2)
+library(fields)
+library(readxl)
+library(lme4)
+library(rlang)
+
+##read in data, make sure everything is cleaned up (and status is a factor)
+##reading in as an excel document was causing lots of problems, 
+##going to have to re-factorize everything but hey now we aren't throwing data away for some reason
+Heli_Demo <- read_csv("HELISCHW_ALLSITES_Long_22-25.1.csv")
+Heli_Demo$site <- as.factor(Heli_Demo$site)
+Heli_Demo$status <- as.factor(Heli_Demo$status)
+Heli_Demo$browse<- as.factor(Heli_Demo$browse)
+Heli_Demo$stem_ht <- as.numeric(Heli_Demo$stem_ht)
+#Heli_Demo$status <- as.factor(Heli_Demo$status)
+Heli_Demo$num_flower <- as.numeric(Heli_Demo$num_flower)
+
+
+##randomized response for number of seeds produced based on SD found in literature
+library(truncnorm)
+set.seed(123)
+mean_val <- 19.88
+sd_val <- 10.47
+nrows <- nrow(Heli_Demo)
+Heli_Demo <- Heli_Demo %>%
+  mutate(seeds = round(Heli_Demo$num_flower * (rtruncnorm(nrows,a = 0, mean = mean_val, sd = sd_val)), digits = 0))
+
+
+Heli_Demo_trans <- Heli_Demo %>%
+  inner_join(
+    Heli_Demo, 
+    by = c("plantID"),
+    relationship = "many-to-many"
+  ) %>%
+  filter(year.x == year.y - 1)
+Heli_Demo_trans$year.y <- as.factor(Heli_Demo_trans$year.y)
+###this is counting Missings as survivng... dummy! 
+#need to toss Ms and clean this up
+Heli_Demo_surv <- Heli_Demo_trans %>% 
+  mutate(surv = if_else(status.y == "D", 0, 1))
+
+Heli_Demo_surv <- subset(Heli_Demo_surv, status.y != "M")
+
+summary(Heli_Demo_surv$status.y)
+## alright so no Ms being calculated at still alive, now to clean up those seedlings in year.y
+#need to fix seedlings appearing in both year x and year y 
+Heli_Demo_surv$status.y <- replace(Heli_Demo_surv$status.y, Heli_Demo_surv$status.y == "S", "V")
+
+Heli_Demo_surv$status.y <- as.factor(Heli_Demo_surv$status.y)
+summary(Heli_Demo_surv$status.y)
+
+
+##transitions and deltas
+
+Heli_Demo_surv$del_plant_height <- Heli_Demo_surv$stem_ht.y-Heli_Demo_surv$stem_ht.x
+
+#kick out the outliers
+Heli_Demo_surv <- Heli_Demo_surv %>%
+  filter(del_plant_height<-100 | is.na(del_plant_height))
+Heli_Demo_surv <- Heli_Demo_surv %>%
+  filter(del_plant_height<-100 | is.na(del_plant_height))
+
+
+
+
+##splitting out by location and various subsets of data
+Heli_Redlair <- subset(Heli_Demo_surv, site.x=="REDLAIR")
+Heli_MSB <- subset(Heli_Demo_surv, site.x== "MSB")
+
+#burn year ephemera
+Heli_MSB$tsf <- Heli_MSB$year.x-2022
+Heli_MSB$burned <- ifelse(Heli_MSB$year.x==2022, "yes", "no")
+Heli_MSB$tsf <- as.factor(Heli_MSB$tsf)
+# bit harder for redlair
+Heli_Redlair$burned <- ifelse(Heli_Redlair$year.x==2022 | Heli_Redlair$year.x==2024, "yes", "no")
+Heli_Redlair$tsf <- ifelse(Heli_Redlair$burned == "yes", "0", "1")
+Heli_Redlair$tsf <- as.factor(Heli_Redlair$tsf)
+
+##lumped sites but no recruits
+Heli_Demo_norec <- subset(Heli_Demo_surv, status.x != "S")
+
+Heli_Demo_norec_nof <- subset(Heli_Demo_norec, fenced.x == "N")
+
+
+
+```
+
+## Model Selection
+
+Model Selection, new and improved and now with GLS! Another wall of code! First weird thing, I'm not getting the same results you were on the survival models, and the results have been somewhat variable in different runs of the code. I've had some errors cropping with up with read_excel and I suspect this is something to do with how the data is read into R (from 9/12-9/14 2025 plants from Redlair were being dropped). Would the model change so drastically by dropping NAs/getting those missing plants out of there? 
+
+```{r ModelSel, echo = TRUE}
+
+##### model selection #####
+
+#trying survival first (use hesc_wos.trx to have actual survival to year next)
+#explore taking the fenced plants out with Heli_Demo_norec_nof
+Heli_Demo_norec_nof$year.y <- as.factor(Heli_Demo_norec_nof$year.y)
+Heli_Demo_norec_nof$browse.x <- as.factor(Heli_Demo_norec_nof$browse.x)
+Heli_Demo_norec_nof$site.x <- as.factor(Heli_Demo_norec_nof$site.x)
+
+
+#FIX - need to subset out the fenced plants to truly test browse, and what else...) 
+herbsurv.full <- glm(surv ~ stem_ht.x + browse.x*site.x*year.y, Heli_Demo_norec, family = "binomial")
+summary(herbsurv.full) #no sig factors or interactions
+#now trying with the fenced plants removed
+
+
+herbsurv.full.nf <- glm(surv ~ stem_ht.x + browse.x*site.x*year.y, Heli_Demo_norec_nof, family = "binomial")
+summary(herbsurv.full.nf) #this seems to be the better model by removing the fenced plants, but NA problem
+
+
+#here down is no seedlings and no fenced plants 
+#now reduce complexity by one step
+herbsurv.1 <- glm(surv ~ stem_ht.x + browse.x*site.x+year.y, Heli_Demo_norec_nof, family = "binomial")
+summary(herbsurv.1) #says ht and site and browse are factors
+
+#compare models with analysis of dev (more simple/reduced model goes first)
+anova(herbsurv.1, herbsurv.full.nf, test = "LRT")
+  #if sig diff, more complexity is justified so keep more complex model
+  #if no sig diff, complexity is not justified so use more simple model
+  ##KEEP the reduced model
+
+herbsurv.2 <- glm(surv ~ stem_ht.x + browse.x+site.x+year.y, Heli_Demo_norec_nof, family = "binomial")
+summary(herbsurv.2) #so ht, site and year are factors here
+anova(herbsurv.2, herbsurv.1, test = "LRT") # is diff so keep more complex
+
+#drop year from herbsurv.1 since that doesn't seem to affect survival 
+herbsurv.3 <- glm(surv ~ stem_ht.x + browse.x*site.x, Heli_Demo_norec_nof, family = "binomial")
+summary(herbsurv.3) #dropping browse seems weird, but also why does this get more complexity?
+anova(herbsurv.3, herbsurv.2, test = "LRT") #not different so keep .3 (less complex)
+
+#now compare AIC and AICc
+
+##worth it to do stepwise model comparison?
+best_surv_mod <- step(herbsurv.full.nf)
+summary(best_surv_mod)
+#install.packages("performance")
+library(performance)
+compare_performance(herbsurv.full.nf, herbsurv.1, herbsurv.2, herbsurv.3, metrics = "all")
+
+##selections by AIC, AICc and analysis of dev show herbsurv.3 (stem ht.x, browse.x and site) is the winning model
+
+##why 
+
+
+### moving on to growth ###
+###using gls because autocorrelates through time etc etc
+###gls doesn't like NAs in stem_ht or year, throwing out the things causing errors
+
+
+library(nlme)
+
+herbgrow.full_noncor <- gls(stem_ht.y ~ stem_ht.x + browse.x*site.x*year.y, Heli_Demo_norec_nof, na.action = na.omit, control = list(singular.ok = TRUE))
+summary(herbgrow.full_noncor)
+
+
+#herbgrow.full <- gls(stem_ht.y ~ stem_ht.x + browse.x*site.x*year.y, Heli_Demo_norec_nof_nomd,correlation = corAR1(form = #~year.x | plantID))
+#summary(herbgrow.full)
+#sig things: p value, browse, site, browse and year, site and year
+
+herbgrow.1 <- gls(stem_ht.y ~ stem_ht.x + browse.x*site.x+year.y, data = Heli_Demo_norec_nof,na.action = na.omit)
+summary(herbgrow.1)
+
+#compare models with analysis of dev (more simple/reduced model goes first)
+anova(herbgrow.1, herbgrow.full_noncor)
+  #if sig diff, more complexity is justified so keep more complex model
+  #if no sig diff, complexity is not justified so use more simple model
+  ##KEEP the reduced model
+  ###sig diff- looks like more complex is the way to go 
+
+herbgrow.2 <- gls(stem_ht.y ~ stem_ht.x + browse.x*site.x, Heli_Demo_norec_nof, na.action = na.omit)
+anova(herbgrow.2, herbgrow.full_noncor)
+##problems with small a anova and gls?
+
+herbseeds.full <- glm(seeds.x ~ stem_ht.x + browse.x*site.x*year.y, Heli_Demo_norec_nof, family = "poisson")
+summary(herbseeds.full)
+
+
+herbseeds.1 <- glm(seeds.x ~ stem_ht.x + browse.x*site.x+year.y, Heli_Demo_norec_nof, family = "poisson")
+summary(herbseeds.1)
+
+anova(herbseeds.1, herbseeds.full, test = "LRT")
+
+best_seeds_mod <- step(herbseeds.full)
+summary(best_seeds_mod)
+
+compare_performance(herbseeds.1, herbseeds.full, best_seeds_mod)
+
+#looks like the full model wins once again
+
+```
+
+## Now plotting using data and models-- MSB
+
+
+
+```{r Herbivory and survival, echo=TRUE}
+pred_grid_fenced <- expand.grid(
+  stem_ht.x = seq(min(Heli_Demo_norec_nof$stem_ht.x, na.rm = TRUE), max(Heli_Demo_norec_nof$stem_ht.x, na.rm = TRUE), length.out = 500),
+  site.x = factor(c("MSB", "REDLAIR"), levels = c("MSB", "REDLAIR")),
+  browse.x  = factor(c("Y", "N"), levels = c("Y", "N")) 
+)
+
+# Generate predictions
+preds_f <- predict(herbsurv.3, newdata = pred_grid_fenced, type = "response")
+pred_grid_fenced$prob <- preds_f
+
+# Render grouped plot
+ggplot(Heli_Demo_norec_nof, aes(x = stem_ht.x, y = surv, color = browse.x)) +
+  geom_jitter(height = 0.02, width = 0, alpha = 0.2) +
+  geom_line(data = pred_grid_fenced, aes(y = prob), linewidth = 1.2) +
+  scale_y_continuous(labels = scales::percent) +
+  facet_wrap(~site.x, labeller = label_both) + # Separate panels for sites,
+  labs(
+    title = "Survival and Fencing",
+    x = "Stem Height", 
+    y = "Survival", 
+    color = "Browsed"
+  )
+
+###might want to facet wrap this with the two different sites
+```
+
+
+
+
+
+```{r growth models, echo=TRUE}
+# 2. Build a comprehensive grid covering ALL factor combinations
+
+pred_grid_grow <-  expand.grid(
+  stem_ht.x = seq(min(Heli_Demo_norec_nof$stem_ht.x, na.rm = TRUE), 
+                  max(Heli_Demo_norec_nof$stem_ht.x, na.rm = TRUE), 
+                  length.out = 100),
+  year.y    = factor(c("2023", "2024", "2025")),
+  site.x    = factor(c("MSB", "REDLAIR")),
+  browse.x  = factor(c("Y", "N")))
+
+#pred_data <- predict_response(
+#  herbgrow.full_noncor, 
+#  terms = c("stem_ht.x [all]", "year.y [all]", "site.x [all]"),
+#  condition = c(
+#    browse.x = levels(Heli_Demo_norec_nof_nomd$browse.x),
+#    year.x   = levels(Heli_Demo_norec_nof_nomd$year.x),
+#    plantID  = levels(Heli_Demo_norec_nof_nomd$plantID)
+#  )
+#)
+
+# 3. continuous predictions and standard errors
+pred_grid_grow$prob <- predict(herbgrow.full_noncor, newdata = pred_grid_grow, type = "response", se.fit = TRUE)
+
+
+
+
+# 5. final comparison matrix
+ggplot(Heli_Demo_norec_nof, aes(x = stem_ht.x, y = stem_ht.y, color = browse.x)) +
+  geom_point(alpha = 0.25, size = 1.2) + 
+  #geom_ribbon(data = pred_grid_grow, aes(y = prob, ymin = lwr, ymax = upr, fill = browse.x), 
+              #color = NA, alpha = 0.12) +
+  geom_line(data = pred_grid_grow, aes(y = prob)) +
+  facet_wrap(~year.y+site.x, labeller = labeller(site.x = label_both), ncol = 3) +
+  scale_color_manual(values = c("Y" = "orange", "N" = "purple")) +
+  labs(
+    title = "Height of Stems in Year and Year Next",
+    x = "Initial Stem Height (stem_ht.x)",
+    y = "Year Next Stem Height (stem_ht.y)",
+    color = "Browse"
+  ) +
+  theme_light()+scale_colour_discrete(na.translate = FALSE)
+```
+
+Unfortunately year seems to be a pretty integral factor in the models with both growth and seed production, which makes the overall thing a little harder to look at. Also had an awful time trying to get confidence intervals for the gls so if you have any helpful info on those I would really appreciate it! 
+
+```{r MSB seeds, echo = TRUE}
+# 2. Build the comprehensive prediction grid
+pred_grid_seeds <-  expand.grid(
+  stem_ht.x = seq(min(Heli_Demo_norec_nof$stem_ht.x, na.rm = TRUE), 
+                  max(Heli_Demo_norec_nof$stem_ht.x, na.rm = TRUE), 
+                  length.out = 100),
+  year.y    = factor(c("2023", "2024", "2025")),
+  site.x    = factor(c("MSB", "REDLAIR")),
+  browse.x  = factor(c("Y", "N")))
+
+
+# 3. Predict on the LINK (log) scale first to get accurate standard errors
+pred_grid_seeds_out <- predict(herbseeds.full, newdata = pred_grid_seeds, type = "link", se.fit = TRUE)
+
+# 4. Exponentiate back to the response scale (Expected Counts)
+pred_grid_seeds$fit <- exp(pred_grid_seeds_out$fit)
+pred_grid_seeds$lwr <- exp(pred_grid_seeds_out$fit - (1.96 * pred_grid_seeds_out$se.fit))
+pred_grid_seeds$upr <- exp(pred_grid_seeds_out$fit + (1.96 * pred_grid_seeds_out$se.fit))
+
+
+
+##need to remove 2023 data from MSB due to lack of flowering plants outside of the cages
+library(dplyr)
+seed_drop <- Heli_Demo_norec_nof %>% 
+  filter(!(site.x == "MSB" & year.y == "2023"))
+
+seed_drop_mod <- pred_grid_seeds %>% 
+  filter(!(site.x == "MSB" & year.y == "2023"))
+
+
+ggplot(mapping = aes(x = stem_ht.x, color = browse.x, y = seeds.x)) + 
+   #geom_ribbon(
+    #data = seed_drop_mod, 
+    #aes(x = stem_ht.x, ymin = lwr, ymax = upr, fill = browse.x), 
+    #inherit.aes = FALSE, # Prevents inheriting y = stem_ht.y from the global layer
+    #color = NA,          # Border color outside aes() allows alpha to work
+    #alpha = 0.3)+ 
+  geom_point(data = seed_drop, aes(y = seeds.x), alpha = 0.25, size = 1.2) +
+  geom_line(data = seed_drop_mod, aes(y = fit)) + 
+  facet_wrap(~site.x+year.y, labeller = labeller(tsf = label_both), ncol = 5)+
+  theme_minimal()+
+  scale_colour_discrete(na.translate = FALSE)
+
+
+```
+
+
+Dropped MSB 2023 from this figure due to the lack of flowering plants recorded (ie no seeds). Feels like that's going to cause more headaches down the road... browse at MSB seems to result in more seeds in year of browse, should I be looking at the year after browse? Happy to look into that as well! 
+
+
+
+```{r}
+###binning things based on size, only looking at plants that reach a certain size to be eaten?
+
+
+```
+
+

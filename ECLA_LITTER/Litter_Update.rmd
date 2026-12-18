@@ -1,0 +1,129 @@
+---
+title: "Litter- Now with 100% More 2024 Data!"
+author: "Brandon Wheeler"
+date: "2025-02-17"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(readr)
+library(ggplot2)
+library(car)
+library(broom)
+library(gapminder)
+library(plotly)
+library(dplyr)
+library(stringr)
+library(plotly)
+##load in data 
+ECLA_Lit <- read_csv("ECLA_Litter_Sites_Combined.csv")
+ECLA_Lit$cover_class <- as.factor(ECLA_Lit$cover_class)
+ECLA_Lit$year <- as.factor(ECLA_Lit$year)
+
+ECLA_Seedlings <- subset(ECLA_Lit, average_seedling_depth != "#DIV/0!")
+```
+
+# Litter and Seedlings
+Updating everything from last year with the data collected in 2024... haven't taken any real time to look at this other than cleaning up a few annoyances from last year.
+
+```{r, echo=FALSE}
+cover_plot1 <- ggplot(ECLA_Lit, aes(cover_class, seedling_number, fill= year))+geom_col()
+coverplot20 <- ggplot(ECLA_Lit, aes(litter_type, seedling_number, fill = year))+geom_col()
+coverplot21 <- ggplot(ECLA_Lit, aes(site, seedling_number, fill = year))+geom_col()
+cover_plot1
+coverplot20
+coverplot21
+```
+
+As we thought, almost all seedlings are at PCDB, almost all in grassy litter. 
+
+
+
+
+As well as diminishing benefits of litter depth...
+
+```{r pressure, echo=FALSE}
+cover_plot2 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_number, color=litter_type, shape = year))+geom_point()+xlab("Depth of Litter")
+cover_plot2
+```
+
+
+Zoom... and enhance... and remove all the zeroes... 
+```{r, echo=FALSE}
+cover_plot3 <- ggplot(ECLA_Seedlings, aes(average_depth_litter, seedling_number, color=site, shape = year))
+y <- cover_plot3+geom_point()+xlab("Depth of Litter")
+y
+```
+
+
+
+
+## Here's presence/absence!
+
+Presence/absence of seedlings as a result of cover class (adding year as a factor so we can think deeply about collecting data this year)
+```{r, echo= FALSE}
+cover_plot5 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_pres, color = year))+geom_smooth()
+plotty3 <- cover_plot5+geom_smooth(formula = y ~ x, method = "loess")+xlab("Depth of Litter")
+plotty3
+```
+Presence/absence of seedlings depending on litter depth... there's some weirdness happening due to small sample size of those few deeper seedlings. Certainly appears that litter depth negatively impacts the germination.
+```{r}
+cover_plot5 <- ggplot(ECLA_Seedlings, aes(average_depth_litter, seedling_number))
+plotty3 <- cover_plot5+geom_smooth(formula = y ~ x, method = "loess")+xlab("Depth of Litter")+geom_point(aes(average_depth_litter, seedling_number))+ylab("Number of Seedlings")
+plotty3
+```
+
+## Litter Plots
+
+thinking of just bricking the spaghetti plots, since I don't find them particularly useful. 
+
+Just plain old survival impact on litter split by litter type. I've also updated these plots to use plotly so you can zoom in and investigate those little spaghetti noodles if need be. 
+```{r, echo = FALSE}
+ 
+cover_plot6 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_pres, color = litter_type))+geom_smooth(formula = y ~ x, method = "loess")+xlab("Depth of Litter")+facet_wrap(litter_type ~ .)
+ggplotly(cover_plot6)
+```
+
+
+Now if grass is present (ie grassy = TRUE)
+```{r, echo=FALSE}
+value <- "G"
+ECLA_1 <- ECLA_Lit %>%
+  mutate(grassy = str_detect(ECLA_Lit$litter_type, value))
+cover_plot7 <- ggplot(ECLA_1, aes(average_depth_litter, seedling_pres, color = grassy))+geom_smooth(formula = y ~ x, method = "loess")+xlab("Depth of Litter")
+ggplotly(cover_plot7)
+
+```
+
+and if hardwoods are present
+```{r, echo=FALSE}
+value <- ("H")
+ECLA_2 <- ECLA_Lit %>%
+  mutate(hardwoody = str_detect(ECLA_Lit$litter_type, value))
+cover_plot8 <- ggplot(ECLA_2, aes(average_depth_litter, seedling_pres, color = hardwoody))+geom_smooth(formula = y ~ x, method = "loess")+xlab("Depth of Litter")
+ggplotly(cover_plot8)
+```
+
+
+```{r, echo=FALSE}
+#library(stringi) bricked bc I didn't think it ended up useful
+#value <- c("P|G")
+#CLA_4 <- ECLA_Lit %>%
+#  mutate(skinnylitter = apply(sapply(value, grepl, ECLA_Lit$litter_type), 1, all))
+#cover_plot10 <- ggplot(ECLA_4, aes(average_depth_litter, seedling_pres, color = #skinnylitter))+geom_smooth(formula = y ~ x, method = "loess")+xlab("Depth of Litter")
+#ggplotly(cover_plot10)
+```
+
+and finally, if the plot is like a good India Pale Ale (with piney notes)
+```{r, echo=FALSE}
+value <- ("P")
+ECLA_3 <- ECLA_Lit %>%
+  mutate(piney = str_detect(ECLA_Lit$litter_type, value))
+cover_plot9 <- ggplot(ECLA_3, aes(average_depth_litter, seedling_pres, color = piney))+geom_smooth(formula = y ~ x, method = "loess")+xlab("Depth of Litter")
+ggplotly(cover_plot9)
+```
+
+
+
+
+
