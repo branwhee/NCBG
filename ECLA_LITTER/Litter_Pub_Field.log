@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.12.18)  18 DEC 2026 13:43
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.12.18)  23 DEC 2026 11:03
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -483,25 +483,45 @@ File: Litter_Pub_Field_files/figure-latex/unnamed-chunk-7-1.pdf Graphic file (ty
 <use Litter_Pub_Field_files/figure-latex/unnamed-chunk-7-1.pdf>
 Package pdftex.def Info: Litter_Pub_Field_files/figure-latex/unnamed-chunk-7-1.pdf  used on input line 615.
 (pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
-[12 <./Litter_Pub_Field_files/figure-latex/unnamed-chunk-6-1.pdf>] [13 <./Litter_Pub_Field_files/figure-latex/unnamed-chunk-7-1.pdf>] (./Litter_Pub_Field.aux)
+[12 <./Litter_Pub_Field_files/figure-latex/unnamed-chunk-6-1.pdf>]
+Overfull \hbox (166.65056pt too wide) detected at line 647
+[][]\T1/lmtt/b/sl/10 ###singularity problems with transect on it\TS1/lmtt/b/sl/10 '\T1/lmtt/b/sl/10 s own as a random effect again, don\TS1/lmtt/b/sl/10 '\T1/lmtt/b/sl/10 t know why I expected anything different.[] 
+ []
+
+[13 <./Litter_Pub_Field_files/figure-latex/unnamed-chunk-7-1.pdf>] [14]
+Overfull \hbox (91.99335pt too wide) in paragraph at lines 770--770
+[]\T1/lmtt/m/n/10 ## litter_bi_siteran_cover: seedling_pres ~ average_depth_litter + year + cover_class + (1 | site/transect)[] 
+ []
+
+[15]
+Overfull \hbox (60.49344pt too wide) detected at line 819
+[][]\T1/lmtt/b/n/10 ggplot[]\T1/lmtt/m/n/10 (pred_grid, []\T1/lmtt/b/n/10 aes[]\T1/lmtt/m/n/10 ([]x =[] average_depth_litter, []y =[] prob, []color =[] cover_class, []fill =[] cover_class)) []\T1/lmtt/b/n/10 +[] 
+ []
+
+<Litter_Pub_Field_files/figure-latex/unnamed-chunk-9-1.pdf, id=254, 469.755pt x 325.215pt>
+File: Litter_Pub_Field_files/figure-latex/unnamed-chunk-9-1.pdf Graphic file (type pdf)
+<use Litter_Pub_Field_files/figure-latex/unnamed-chunk-9-1.pdf>
+Package pdftex.def Info: Litter_Pub_Field_files/figure-latex/unnamed-chunk-9-1.pdf  used on input line 833.
+(pdftex.def)             Requested size: 469.75386pt x 325.2142pt.
+[16] [17 <./Litter_Pub_Field_files/figure-latex/unnamed-chunk-9-1.pdf>] (./Litter_Pub_Field.aux)
  ***********
 LaTeX2e <2026-11-01>
 L3 programming layer <2026-12-08>
  ***********
  ) 
 Here is how much of TeX's memory you used:
- 11753 strings out of 468857
- 186223 string characters out of 5449906
- 618345 words of memory out of 5000000
- 40837 multiletter control sequences out of 15000+600000
+ 11827 strings out of 468857
+ 187889 string characters out of 5449906
+ 621345 words of memory out of 5000000
+ 40844 multiletter control sequences out of 15000+600000
  647407 words of font info for 52 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
- 88i,5n,93p,427b,632s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 88i,6n,93p,427b,632s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmbx12.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr10.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr12.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmr17.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmri10.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmtk10.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmtko10.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmtt10.pfb><c:/Users/branwhee/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/lm/lmtti10.pfb>
-Output written on Litter_Pub_Field.pdf (13 pages, 579935 bytes).
+Output written on Litter_Pub_Field.pdf (17 pages, 659940 bytes).
 PDF statistics:
- 293 PDF objects out of 1000 (max. 8388607)
- 239 compressed objects within 3 object streams
- 92 named destinations out of 1000 (max. 500000)
- 57 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 395 PDF objects out of 1000 (max. 8388607)
+ 334 compressed objects within 4 object streams
+ 159 named destinations out of 1000 (max. 500000)
+ 62 words of extra memory for PDF output out of 10000 (max. 10000000)
 

@@ -88,3 +88,67 @@ unparsed <- df_cleaned %>%
   select(ID, Taxon, 'Accession #', Lat, Long)
 
 print(unparsed)
+
+write.csv(df_cleaned, "cleaned_seed_collections.csv", row.names = FALSE, na = "")
+
+setwd("C:/Users/branwhee/Github/NCBG/Data_Cleaning")
+
+library(dplyr)
+library(ggplot2)
+library(sf)
+library(maps)
+
+# 1. Load the cleaned CSV and filter to rows with valid coordinates
+df_clean <- df_cleaned %>% drop_na(clean_lon, clean_lat)
+
+# 2. Convert the data frame into an sf spatial object (WGS84 / EPSG:4326)
+points_sf <- st_as_sf(
+  df_clean,
+  coords = c("clean_lon", "clean_lat"),
+  crs = 4326,
+  remove = FALSE
+)
+
+# 3. Get US state boundaries as an sf object
+states_sf <- st_as_sf(maps::map("state", plot = FALSE, fill = TRUE)) %>%
+  st_transform(crs = 4326)
+nc_counties_sf <- st_as_sf(maps::map("county", "north carolina", plot = FALSE, fill = TRUE)) %>%
+  st_transform(crs = 4326)
+
+
+bbox <- st_bbox(points_sf)
+xlim <- c(bbox["xmin"] - 1, bbox["xmax"] + 1)
+ylim <- c(bbox["ymin"] - 1, bbox["ymax"] + 1)
+
+
+map_plot <- ggplot() +
+  geom_sf(data = states_sf, fill = "#F4F4F4", color = "#888888", linewidth = 0.4) +
+  geom_sf(data = nc_counties_sf, fill = NA, color = "#CCCCCC", linewidth = 0.2) +
+  geom_sf(
+    data = points_sf,
+    color = "#1B7A68",
+    fill = "#1B7A68",
+    alpha = 0.75,
+    size = 2.2,
+    shape = 21,
+    stroke = 0.3
+  ) +
+  # Zoom to the bounding box of your collections
+  coord_sf(xlim = xlim, ylim = ylim, expand = FALSE) +
+  labs(
+    title = "NCBG Rare Seed Collection Locations",
+    subtitle = paste0("n = ", nrow(points_sf), " georeferenced accessions"),
+    x = "Longitude",
+    y = "Latitude"
+  ) +
+  theme(
+    panel.background = element_rect(fill = "#EBF3FA"), # Subtle water background
+    panel.grid.major = element_line(color = "#DCE6F0", linewidth = 0.3),
+    plot.title = element_text(face = "bold", size = 13)
+  )
+
+# Display the map
+print(map_plot)
+
+# Save high-resolution image
+ggsave("ncbg_seed_collections_map.png", plot = map_plot, width = 9, height = 6.5, dpi = 300)

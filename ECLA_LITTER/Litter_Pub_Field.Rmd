@@ -53,6 +53,7 @@ cover_plot2 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_pres))+geom_j
 cover_plot2 <- ggplot(ECLA_Lit, aes(average_depth_litter, seedling_pres))+geom_jitter(aes(color=site))+xlab("Depth of Litter")
 
 cover_plot2
+
 ```
 oh yeah, litter type was real messy 
 
@@ -243,7 +244,7 @@ p <- ggplot() +
   theme_bw()+scale_color_manual(values = pal)+scale_fill_manual(values = pal)
 p
 ```
-hmmm, well that's unsightly... driven by lots of zeroes... gonna have to zoom in (there's a package for that)
+hmmm, well that's unsightly... driven by lots of zeroes as we'd expect... gonna have to zoom in (there's a package for that)
 ```{r}
 library(patchwork)
 
@@ -260,3 +261,84 @@ p_full <- p +
 p_full + p_zoom + plot_layout(guides = "collect")
 ```
 
+#Do we want to include cover class??
+
+Not entirely sure where we ended up on that, but let's throw some models together with it included, just in case!
+
+```{r}
+#adding cover class to our models
+ECLA_Lit$cover_class <- as.factor(ECLA_Lit$cover_class)
+
+litter_bi_siteran_cover <- glmer(
+  seedling_pres ~ average_depth_litter + year + cover_class+ (1 | site / transect),
+  data = ECLA_Lit,
+  family = binomial(link = "logit")
+)
+
+litter_bi_site_fixed_cover <- glmer(
+  seedling_pres ~ average_depth_litter + year + site+cover_class+ (1 | transect),
+  data = ECLA_Lit,
+  family = binomial(link = "logit")
+)
+
+###singularity problems with transect on it's own as a random effect again, don't know why I expected anything different.
+
+
+##what if cover class interacts with the depth of the litter?
+litter_int_bi <- glm(
+  seedling_pres ~ average_depth_litter*cover_class+ year+site ,
+  data = ECLA_Lit,
+  family = binomial(link = "logit")
+)
+summary(litter_bi_siteran_cover)
+summary(litter_int_bi)
+anova(litter_bi_siteran_cover, litter_int_bi)
+
+AIC(litter_bi_siteran_cover, litter_int_bi)
+
+
+```
+Looks like interactive may be the way to go when including cover class when comparing AIC/significance... but is including both problematic? ie when there's a lower percentage of open ground wouldn't there also be a lower depth of litter? Or are we attacking this from different angles? Either way, we've done the boring stuff (making the models), lets do the fun stuff (visualizing the models). ALso with so many cover classes, are we at risk overfitting? 
+
+```{r}
+# Create prediction grid
+pred_grid <- expand.grid(
+  average_depth_litter = seq(
+    min(ECLA_Lit$average_depth_litter, na.rm = TRUE),
+    max(ECLA_Lit$average_depth_litter, na.rm = TRUE),
+    length.out = 100
+  ),
+  cover_class = unique(ECLA_Lit$cover_class),
+  year = unique(ECLA_Lit$year),
+  site = unique(ECLA_Lit$site)
+)
+
+# Predict on the link (logit) scale to compute accurate 95% CIs
+preds <- predict(litter_int_bi, newdata = pred_grid, type = "link", se.fit = TRUE)
+
+pred_grid <- pred_grid %>%
+  dplyr::mutate(
+    fit_link = preds$fit,
+    se_link = preds$se.fit,
+    prob = plogis(fit_link),
+    lower = plogis(fit_link - 1.96 * se_link),
+    upper = plogis(fit_link + 1.96 * se_link)
+  )
+
+# Plot faceted by site (filtering to one year or faceting grid by year ~ site)
+ggplot(pred_grid, aes(x = average_depth_litter, y = prob, color = cover_class, fill = cover_class)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.15, color = NA) +
+  geom_line(linewidth = 1) +
+  facet_grid(year ~ site) +
+  labs(
+    x = "Average Litter Depth",
+    y = "Predicted Probability of Seedling Presence",
+    color = "Cover Class",
+    fill = "Cover Class"
+  ) +
+  theme_bw()
+
+
+```
+
+phew, that's ugly and confusing. Need to think more about how this stuff impacts each other and how to go about model selection... post christmas problem?
